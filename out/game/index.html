@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Ashwind Courier — volcanic island courier flights</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0b1c2c;
+    font-family: "Segoe UI", Verdana, sans-serif; color: #eef6ff; }
+  #scene { position: fixed; inset: 0; display: block; }
+  .panel { position: fixed; background: rgba(6, 22, 34, 0.62); border: 1px solid rgba(150, 220, 255, 0.35);
+    border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(2px); }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 22px;
+    font-size: 15px; font-weight: 600; letter-spacing: 0.5px; white-space: nowrap; }
+  #topbar .lbl { color: #9fd4ff; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
+  #topbar .val { font-size: 19px; color: #fff; font-variant-numeric: tabular-nums; }
+  #mission { top: 10px; left: 10px; max-width: 300px; }
+  #mission .m-title { color: #ffd27a; font-weight: 800; font-size: 14px; letter-spacing: 1px; }
+  #mission .m-text { font-size: 14px; line-height: 1.35; margin-top: 2px; }
+  #mission .m-sub { font-size: 12px; color: #bfe6ff; margin-top: 4px; }
+  #scorebox { top: 10px; right: 10px; text-align: right; }
+  #scorebox .s-val { font-size: 24px; font-weight: 800; color: #ffd27a; font-variant-numeric: tabular-nums; }
+  #scorebox .s-lbl { font-size: 11px; color: #9fd4ff; letter-spacing: 1.5px; font-weight: 700; }
+  #instruments { left: 10px; bottom: 10px; display: flex; gap: 12px; align-items: flex-end; padding: 10px; }
+  #horizon { width: 150px; height: 150px; border-radius: 50%; border: 3px solid #cfeaff;
+    background: #12324a; box-shadow: 0 0 14px rgba(120, 200, 255, 0.45) inset; }
+  .gauge { width: 92px; text-align: center; }
+  .gauge .g-lbl { font-size: 11px; color: #9fd4ff; font-weight: 700; letter-spacing: 1.5px; }
+  .gauge .g-val { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 3px;
+    border: 1px solid rgba(255,255,255,0.25); }
+  .bar > div { height: 100%; border-radius: 6px; }
+  #fuelbar > div { background: linear-gradient(90deg, #37d67a, #a5f2c0); }
+  #damagebar > div { background: linear-gradient(90deg, #ffb347, #ff5a3c); }
+  #throttlebar > div { background: linear-gradient(90deg, #4aa8ff, #bfe6ff); }
+  #feed { right: 10px; bottom: 10px; width: 250px; font-size: 13px; line-height: 1.5; display: none; }
+  #feed .f-item { color: #d9efff; }
+  #feed .f-good { color: #7df0a8; font-weight: 700; }
+  #feed .f-bad { color: #ff9a86; font-weight: 700; }
+  #warn { top: 64px; left: 50%; transform: translateX(-50%); background: rgba(120, 10, 10, 0.75);
+    border: 1px solid #ff6a55; color: #ffe2dc; font-weight: 800; letter-spacing: 2px; display: none; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 14, 24, 0.55); z-index: 10; }
+  #overlay .card { max-width: 560px; background: rgba(8, 30, 46, 0.94); border: 1px solid #6fc3ff;
+    border-radius: 14px; padding: 26px 30px; text-align: center; box-shadow: 0 0 40px rgba(80, 180, 255, 0.35); }
+  #overlay h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; color: #ffd27a; }
+  #overlay h2 { margin: 0 0 12px; font-size: 15px; color: #9fd4ff; font-weight: 600; letter-spacing: 1px; }
+  #overlay p { font-size: 14px; line-height: 1.55; margin: 8px 0; color: #d9efff; }
+  #overlay .keys { font-size: 13px; color: #bfe6ff; background: rgba(255,255,255,0.07);
+    border-radius: 8px; padding: 10px; text-align: left; line-height: 1.7; }
+  #overlay .keys b { color: #fff; }
+  #startbtn { margin-top: 14px; font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #08222f;
+    background: #ffd27a; border: none; border-radius: 10px; padding: 12px 34px; cursor: pointer; }
+  #startbtn:hover { background: #ffe1a1; }
+  #help { position: fixed; right: 10px; bottom: 120px; font-size: 11px; color: rgba(220, 240, 255, 0.75);
+    text-align: right; line-height: 1.5; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="topbar" class="panel">
+  <span><span class="lbl">ALT&nbsp;</span><span class="val" id="hud-alt">0</span><span class="lbl"> m</span></span>
+  <span><span class="lbl">SPD&nbsp;</span><span class="val" id="hud-spd">0</span><span class="lbl"> km/h</span></span>
+  <span><span class="lbl">HDG&nbsp;</span><span class="val" id="hud-hdg">000°</span></span>
+  <span><span class="lbl">THR&nbsp;</span><span class="val" id="hud-thr">0%</span></span>
+</div>
+
+<div id="mission" class="panel">
+  <div class="m-title" id="mission-title">ASHWIND COURIER</div>
+  <div class="m-text" id="mission-text">Warm up the engine and take off.</div>
+  <div class="m-sub" id="mission-sub"></div>
+</div>
+
+<div id="scorebox" class="panel">
+  <div class="s-lbl">SCORE</div>
+  <div class="s-val" id="hud-score">0</div>
+  <div class="s-lbl" id="hud-sortie">SORTIE 1</div>
+</div>
+
+<div id="warn" class="panel">LOW FUEL</div>
+
+<div id="instruments" class="panel">
+  <canvas id="horizon" width="150" height="150"></canvas>
+  <div class="gauge">
+    <div class="g-lbl">FUEL</div>
+    <div class="g-val" id="fuel-val">100%</div>
+    <div class="bar" id="fuelbar"><div style="width:100%"></div></div>
+  </div>
+  <div class="gauge">
+    <div class="g-lbl">DAMAGE</div>
+    <div class="g-val" id="damage-val">0%</div>
+    <div class="bar" id="damagebar"><div style="width:0%"></div></div>
+  </div>
+  <div class="gauge">
+    <div class="g-lbl">THROTTLE</div>
+    <div class="g-val" id="thr-val">0%</div>
+    <div class="bar" id="throttlebar"><div style="width:0%"></div></div>
+  </div>
+</div>
+
+<div id="feed" class="panel"></div>
+<div id="help">W/S pitch &nbsp;·&nbsp; A/D roll &nbsp;·&nbsp; SHIFT/CTRL throttle<br>SPACE drop package &nbsp;·&nbsp; C camera &nbsp;·&nbsp; R restart sortie</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>ASHWIND COURIER</h1>
+    <h2>VOLCANIC ISLAND COURIER FLIGHTS</h2>
+    <p>Fly parcels across Ember Isle — a live volcano, a turquoise sea and a little
+       coastal town. Deliver packages, thread the sky rings and grease landings on
+       the strip. Fuel burns and the island bites: watch your gauges.</p>
+    <div class="keys">
+      <b>W / S</b> — pitch &nbsp;·&nbsp; <b>A / D</b> — roll &nbsp;·&nbsp; <b>Mouse</b> — steer<br>
+      <b>SHIFT / CTRL</b> — throttle up / down &nbsp;·&nbsp; <b>SPACE</b> — drop package<br>
+      <b>C</b> — chase / cockpit camera &nbsp;·&nbsp; <b>R</b> — restart sortie
+    </div>
+    <button id="startbtn">TAKE OFF</button>
+    <p id="overlay-sub" style="font-size:12px;color:#9fd4ff">Three courier jobs per sortie. Fuel and damage end the sortie — land to refuel.</p>
+  </div>
+</div>
+
+<script type="module">
+import { startGame } from './render.js';
+startGame(document.getElementById('scene'));
+</script>
+</body>
+</html>
