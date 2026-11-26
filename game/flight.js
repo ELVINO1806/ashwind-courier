@@ -119,8 +119,8 @@ export function updateFlight(state, input, dt) {
         state.ditched = ground < 1.5;
       }
     } else {
-      // Gentle scrape on a hillside: bounce off with a little damage.
-      state.damage = Math.min(100, state.damage + 4 * dt * 10);
+      // Gentle scrape on a hillside: bounce off with a little damage per second.
+      state.damage = Math.min(100, state.damage + 6 * dt);
       state.y = ground + 2.5;
       state.verticalSpeed = 2;
       state.speed *= 0.92;

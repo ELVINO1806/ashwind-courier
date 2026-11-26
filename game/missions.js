@@ -25,9 +25,9 @@ export function createMissions(scene, world) {
   beaconRing.position.set(RUNWAY.x - 150, 8.2, RUNWAY.z + 55);
   scene.add(beaconRing);
 
-  // Floating target arrow: hovers ahead of the plane, points at the job.
+  // Floating target arrow: a small chevron hovering ahead of the plane.
   const arrow = new THREE.Group();
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(3, 9, 4), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
   cone.rotation.x = Math.PI / 2;
   arrow.add(cone);
   scene.add(arrow);
@@ -202,8 +202,8 @@ export function updateTargetArrow(missions, flight, dt) {
   const ay = target.y - flight.y;
   const az = target.z - flight.z;
   const dist = Math.hypot(ax, ay, az) || 1;
-  // Hover the arrow 26 m ahead of the plane, toward the target.
-  const ahead = 26;
+  // Hover the arrow 32 m ahead of the plane, toward the target.
+  const ahead = 32;
   missions.arrow.position.set(
     flight.x + (ax / dist) * ahead,
     flight.y + (ay / dist) * ahead + 2,

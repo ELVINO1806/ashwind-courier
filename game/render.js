@@ -17,6 +17,7 @@ import {
 
 // Build the courier plane from primitives: orange high-wing bush plane with
 // white wings, a spinning prop and a little parcel pod under the fuselage.
+// The model faces -z (Three.js forward): nose at -z, tail at +z.
 export function buildPlane() {
   const plane = new THREE.Group();
   const orange = new THREE.MeshStandardMaterial({ color: 0xe86a1e, roughness: 0.55, metalness: 0.15 });
@@ -30,37 +31,37 @@ export function buildPlane() {
   plane.add(fuselage);
 
   const nose = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.6, 12), orange);
-  nose.rotation.x = Math.PI / 2;
-  nose.position.z = 4.3;
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.z = -4.3;
   plane.add(nose);
 
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 10), glass);
   canopy.scale.set(0.92, 0.75, 1.5);
-  canopy.position.set(0, 0.75, 1.4);
+  canopy.position.set(0, 0.75, -1.4);
   plane.add(canopy);
 
   const wing = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.28, 2.4), white);
-  wing.position.set(0, 0.85, 0.6);
+  wing.position.set(0, 0.85, -0.6);
   wing.castShadow = true;
   plane.add(wing);
   const wingTipL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 2.4), orange);
-  wingTipL.position.set(-6.8, 0.85, 0.6);
+  wingTipL.position.set(-6.8, 0.85, -0.6);
   plane.add(wingTipL);
   const wingTipR = wingTipL.clone();
   wingTipR.position.x = 6.8;
   plane.add(wingTipR);
 
   const tailWing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.22, 1.5), white);
-  tailWing.position.set(0, 0.45, -3.3);
+  tailWing.position.set(0, 0.45, 3.3);
   plane.add(tailWing);
   const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.2, 1.8), orange);
-  fin.position.set(0, 1.15, -3.3);
+  fin.position.set(0, 1.15, 3.3);
   plane.add(fin);
 
   const prop = new THREE.Group();
   const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 10), dark);
-  spinner.rotation.x = Math.PI / 2;
-  spinner.position.z = 0.45;
+  spinner.rotation.x = -Math.PI / 2;
+  spinner.position.z = -0.45;
   prop.add(spinner);
   const bladeGeo = new THREE.BoxGeometry(0.34, 4.6, 0.12);
   const blade1 = new THREE.Mesh(bladeGeo, dark);
@@ -68,24 +69,24 @@ export function buildPlane() {
   const blade2 = new THREE.Mesh(bladeGeo, dark);
   blade2.rotation.z = Math.PI / 2;
   prop.add(blade2);
-  prop.position.z = 5.3;
+  prop.position.z = -5.3;
   plane.add(prop);
 
   // Parcel pod slung under the fuselage.
   const pod = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 2.2),
     new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.8 }));
-  pod.position.set(0, -1.15, 0.4);
+  pod.position.set(0, -1.15, -0.4);
   plane.add(pod);
 
   // Landing gear: two wheels + struts.
   for (const side of [-1, 1]) {
     const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.4, 6), dark);
-    strut.position.set(side * 1.1, -1.2, 0.9);
+    strut.position.set(side * 1.1, -1.2, -0.9);
     strut.rotation.z = side * 0.35;
     plane.add(strut);
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.35, 12), dark);
     wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(side * 1.35, -1.85, 0.9);
+    wheel.position.set(side * 1.35, -1.85, -0.9);
     plane.add(wheel);
   }
   return { group: plane, prop };
@@ -94,7 +95,7 @@ export function buildPlane() {
 // Smoke puffs for the damage shot and hard-hit feedback.
 function buildDamageSmoke(scene) {
   const puffs = [];
-  const mat = new THREE.MeshStandardMaterial({ color: 0x555555, transparent: true, opacity: 0.7, roughness: 1 });
+  const mat = new THREE.MeshBasicMaterial({ color: 0x666666, transparent: true, opacity: 0.7 });
   for (let i = 0; i < 6; i++) {
     const puff = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 6), mat.clone());
     puff.visible = false;
@@ -109,7 +110,7 @@ export function startGame(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 6000);
@@ -150,34 +151,71 @@ export function startGame(canvas) {
 
   function applyShotPreset(shot) {
     // Stage the game for a screenshot: real game state, camera and mission
-    // placed so the shot reads at a glance. The game keeps running from here.
+    // placed so the shot reads at a glance. Heights are terrain-aware: the
+    // island interior rises 60-150 m, so every altitude is ground + clearance.
+    // The camera is snapped to its chase position at once (no lerp lag).
     started = true;
     showOverlay(hud, 'hide');
+    const clear = (x, z, above) => terrainHeight(x, z) + above;
     if (shot === 'cover') {
       cameraMode = 'chase';
-      flight.x = -40; flight.y = 105; flight.z = -90;
-      flight.heading = 0.9; flight.pitch = -0.02; flight.roll = -0.25;
+      // Over the sea east of the island, flying at the island: ring 5 ahead,
+      // volcano and town beyond it, sea below.
+      flight.x = 430; flight.z = 60;
+      flight.y = clear(430, 60, 105);
+      flight.heading = -1.71; flight.pitch = -0.02; flight.roll = -0.12;
       flight.speed = 58; flight.throttle = 0.72; flight.fuel = 78;
       setMission(missions, 'rings');
     } else if (shot === 'cockpit') {
       cameraMode = 'cockpit';
-      flight.x = 60; flight.y = 120; flight.z = 40;
-      flight.heading = 2.6; flight.pitch = -0.03; flight.roll = 0.12;
+      // Over the beach south of town, heading up the coast: town and runway
+      // ahead, volcano on the left, sea on the right.
+      flight.x = 120; flight.z = 330;
+      flight.y = clear(120, 330, 95);
+      flight.heading = 2.75; flight.pitch = -0.03; flight.roll = 0.06;
       flight.speed = 64; flight.throttle = 0.8; flight.fuel = 64;
       setMission(missions, 'deliver');
     } else if (shot === 'landing') {
       cameraMode = 'chase';
-      flight.x = RUNWAY.x - 150; flight.y = RUNWAY.height + 26; flight.z = RUNWAY.z - 46;
-      flight.heading = RUNWAY.heading + 0.35; flight.pitch = -0.06; flight.roll = 0.04;
+      // On final approach, 120 m out, lined up with the strip.
+      const dirX = Math.sin(RUNWAY.heading);
+      const dirZ = Math.cos(RUNWAY.heading);
+      flight.x = RUNWAY.x - dirX * 120;
+      flight.z = RUNWAY.z - dirZ * 120;
+      flight.y = RUNWAY.height + 30;
+      flight.heading = RUNWAY.heading; flight.pitch = -0.05; flight.roll = 0.02;
       flight.speed = 30; flight.throttle = 0.3; flight.fuel = 52;
       setMission(missions, 'land');
     } else if (shot === 'damage') {
       cameraMode = 'chase';
-      flight.x = -120; flight.y = 118; flight.z = -160;
-      flight.heading = 2.4; flight.pitch = -0.12; flight.roll = 0.5;
+      // Low over the volcano's flank, heavy damage, smoke trailing, low fuel.
+      flight.x = -60; flight.z = -120;
+      flight.y = clear(-60, -120, 55);
+      flight.heading = 2.4; flight.pitch = -0.1; flight.roll = 0.3;
       flight.speed = 47; flight.throttle = 0.55; flight.fuel = 18; flight.damage = 82;
       setMission(missions, 'rings');
     }
+    snapCamera();
+  }
+
+  function snapCamera() {
+    const forward = new THREE.Vector3(Math.sin(flight.heading), 0, Math.cos(flight.heading));
+    if (cameraMode === 'cockpit') {
+      camera.position.set(
+        flight.x + forward.x * 0.8,
+        flight.y + 2.0,
+        flight.z + forward.z * 0.8,
+      );
+    } else {
+      const back = 15 + flight.speed * 0.06;
+      const up = 5.2 + flight.speed * 0.02;
+      camera.position.set(
+        flight.x - forward.x * back,
+        flight.y + up,
+        flight.z - forward.z * back,
+      );
+    }
+    camera.lookAt(flight.x + forward.x * 18, flight.y + 1, flight.z + forward.z * 18);
   }
 
   function restartSortie() {
@@ -209,19 +247,21 @@ export function startGame(canvas) {
   function placeCamera(dt) {
     const forward = new THREE.Vector3(Math.sin(flight.heading), 0, Math.cos(flight.heading));
     if (cameraMode === 'cockpit') {
+      // Just above the canopy, looking forward over the nose and the prop:
+      // the wing roots and nose stay in frame, so it reads as a cockpit view.
       const eye = new THREE.Vector3(
-        flight.x + forward.x * 1.2,
-        flight.y + 1.35,
-        flight.z + forward.z * 1.2,
+        flight.x + forward.x * 0.8,
+        flight.y + 2.0,
+        flight.z + forward.z * 0.8,
       );
       camera.position.copy(eye);
       const look = new THREE.Vector3(
-        flight.x + forward.x * 60 - Math.sin(flight.roll) * 4,
-        flight.y + Math.sin(flight.pitch) * 40 - 2,
-        flight.z + forward.z * 60,
+        flight.x + forward.x * 70,
+        flight.y + Math.sin(flight.pitch) * 35 - 1,
+        flight.z + forward.z * 70,
       );
       camera.lookAt(look);
-      camera.rotation.z = -flight.roll * 0.9;
+      camera.rotateZ(-flight.roll * 0.9);
     } else {
       const back = 15 + flight.speed * 0.06;
       const up = 5.2 + flight.speed * 0.02;
@@ -260,9 +300,14 @@ export function startGame(canvas) {
 
   let last = performance.now();
   let frames = 0;
+  let lastDt = 0;
+  let firstDt = null;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const rawDt = (now - last) / 1000;
+    const dt = Math.min(0.05, Math.max(0, rawDt));
+    if (firstDt === null) firstDt = rawDt;
+    lastDt = dt;
     last = now;
     frames += 1;
 
@@ -320,6 +365,10 @@ export function startGame(canvas) {
     started: () => started,
     setStarted: (v) => { started = v; },
     restart: restartSortie,
+    frames: () => frames,
+    lastDt: () => lastDt,
+    firstDt: () => firstDt,
+    groundAt: (x, z) => terrainHeight(x, z),
     version: 'ashwind-courier-1',
   };
   return { flight, missions, world };

@@ -126,11 +126,11 @@ export function buildVolcano(scene) {
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.position.set(-190, terrainHeight(-190, -230) + 1.2, -230);
   group.add(ring);
-  // Smoke puffs drifting up from the crater.
+  // Smoke puffs drifting up from the crater (unlit so they read grey, not black).
   const smoke = [];
-  const smokeMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, transparent: true, opacity: 0.55, roughness: 1 });
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x9aa0a6, transparent: true, opacity: 0.5 });
   for (let i = 0; i < 9; i++) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(9 + (i % 4) * 4, 10, 8), smokeMat);
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(9 + (i % 4) * 4, 10, 8), smokeMat.clone());
     puff.position.set(-190 + (i % 3 - 1) * 14, 150 + i * 16, -230 + ((i * 7) % 3 - 1) * 12);
     puff.scale.y = 0.7;
     group.add(puff);
@@ -276,7 +276,8 @@ export function buildRings(scene) {
 
 export function buildClouds(scene) {
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, roughness: 1 });
+  // Unlit white: a lit sphere's dark side reads as a black blob from below.
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
   const rand = seededRandom(777);
   const clouds = [];
   for (let i = 0; i < 16; i++) {

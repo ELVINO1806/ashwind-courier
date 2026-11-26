@@ -109,6 +109,7 @@ function renderFeed(hud, missions) {
   if (key === hud.lastFeedKey) return;
   hud.lastFeedKey = key;
   hud.feed.innerHTML = '';
+  hud.feed.style.display = missions.log.length ? 'block' : 'none';
   for (const item of missions.log) {
     const div = document.createElement('div');
     div.className = 'f-item' + (item.kind === 'good' ? ' f-good' : item.kind === 'bad' ? ' f-bad' : '');
