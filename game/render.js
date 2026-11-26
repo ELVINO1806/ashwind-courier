@@ -245,6 +245,9 @@ export function startGame(canvas) {
   }
 
   function placeCamera(dt) {
+    // The prop reads as giant black slabs from the cockpit camera, so it is
+    // hidden in cockpit mode (it still spins in chase view).
+    plane.prop.visible = cameraMode !== 'cockpit';
     const forward = new THREE.Vector3(Math.sin(flight.heading), 0, Math.cos(flight.heading));
     if (cameraMode === 'cockpit') {
       // Just above the canopy, looking forward over the nose and the prop:
@@ -286,14 +289,16 @@ export function startGame(canvas) {
       }
       puff.visible = true;
       const t = performance.now() / 1000 + i * 0.9;
+      // Trail low and behind the tail, clear of the fuselage in chase view.
+      const back = 5 + i * 2.4;
       puff.position.set(
-        flight.x - Math.sin(flight.heading) * (2 + i * 1.6) + Math.sin(t * 2 + i) * 0.8,
-        flight.y + 0.5 + Math.sin(t * 1.4 + i * 2) * 0.7,
-        flight.z - Math.cos(flight.heading) * (2 + i * 1.6) + Math.cos(t * 1.7 + i) * 0.8,
+        flight.x - Math.sin(flight.heading) * back + Math.sin(t * 2 + i) * 0.8,
+        flight.y - 1.6 - i * 0.5 + Math.sin(t * 1.4 + i * 2) * 0.5,
+        flight.z - Math.cos(flight.heading) * back + Math.cos(t * 1.7 + i) * 0.8,
       );
-      const s = 1 + 0.4 * Math.sin(t * 3 + i);
+      const s = 0.8 + 0.3 * Math.sin(t * 3 + i);
       puff.scale.setScalar(s);
-      puff.material.opacity = 0.55;
+      puff.material.opacity = 0.5;
     }
     void dt;
   }
